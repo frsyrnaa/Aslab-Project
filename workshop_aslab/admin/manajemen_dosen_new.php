@@ -1,0 +1,519 @@
+<?php
+session_start();
+include '../config/koneksi.php';
+
+// Cek Login
+if (!isset($_SESSION['username'])) {
+	header("location: ../auth/login.php");
+	exit();
+}
+
+// Cek level admin
+if ($_SESSION['level'] != 'admin') {
+	header("location: ../index.php");
+	exit();
+}
+
+$pesan = '';
+$tipe_pesan = '';
+
+// Tambah Data Dosen
+if (isset($_POST['tambah_dosen'])) {
+	$nidn = mysqli_real_escape_string($koneksi, $_POST['nidn']);
+	$nama = mysqli_real_escape_string($koneksi, $_POST['nama']);
+	$email = mysqli_real_escape_string($koneksi, $_POST['email']);
+	$bidang = mysqli_real_escape_string($koneksi, $_POST['bidang']);
+
+	// Cek apakah NIDN sudah ada
+	$cek = mysqli_query($koneksi, "SELECT * FROM dosen WHERE nidn='$nidn'");
+	if (mysqli_num_rows($cek) > 0) {
+		$pesan = "NIDN sudah terdaftar!";
+		$tipe_pesan = "danger";
+	} else {
+		$query = "INSERT INTO dosen (nidn, nama, email, bidang) VALUES ('$nidn', '$nama', '$email', '$bidang')";
+		if (mysqli_query($koneksi, $query)) {
+			$pesan = "Data dosen berhasil ditambahkan!";
+			$tipe_pesan = "success";
+		} else {
+			$pesan = "Gagal menambahkan data: " . mysqli_error($koneksi);
+			$tipe_pesan = "danger";
+		}
+	}
+}
+
+// Hapus Data Dosen
+if (isset($_GET['hapus'])) {
+	$nidn = mysqli_real_escape_string($koneksi, $_GET['hapus']);
+	if (mysqli_query($koneksi, "DELETE FROM dosen WHERE nidn='$nidn'")) {
+		$pesan = "Data dosen berhasil dihapus!";
+		$tipe_pesan = "success";
+	} else {
+		$pesan = "Gagal menghapus data!";
+		$tipe_pesan = "danger";
+	}
+}
+
+// Update Data Dosen
+if (isset($_POST['update_dosen'])) {
+	$nidn = mysqli_real_escape_string($koneksi, $_POST['nidn']);
+	$nama = mysqli_real_escape_string($koneksi, $_POST['nama']);
+	$email = mysqli_real_escape_string($koneksi, $_POST['email']);
+	$bidang = mysqli_real_escape_string($koneksi, $_POST['bidang']);
+
+	$query = "UPDATE dosen SET nidn='$nidn', nama='$nama', email='$email', bidang='$bidang' WHERE nidn='$nidn'";
+	if (mysqli_query($koneksi, $query)) {
+		$pesan = "Data dosen berhasil diupdate!";
+		$tipe_pesan = "success";
+	} else {
+		$pesan = "Gagal mengupdate data: " . mysqli_error($koneksi);
+		$tipe_pesan = "danger";
+	}
+}
+
+?>
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<title>Manajemen Data Dosen | SIA</title>
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+	<style>
+		:root {
+			--primary: #667eea;
+			--secondary: #764ba2;
+			--success: #28a745;
+			--danger: #dc3545;
+			--warning: #ffc107;
+			--info: #17a2b8;
+			--light: #f8f9fa;
+			--dark: #343a40;
+		}
+
+		* {
+			transition: all 0.3s ease;
+		}
+
+		body {
+			background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+			min-height: 100vh;
+			font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+		}
+
+		.navbar {
+			background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+			box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+			border-bottom: 3px solid rgba(255, 255, 255, 0.1);
+		}
+
+		.navbar-brand {
+			font-weight: 700;
+			font-size: 1.5rem;
+			letter-spacing: 1px;
+		}
+
+		.container-main {
+			padding: 30px 0;
+		}
+
+		.data-container {
+			background: white;
+			border-radius: 15px;
+			box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+			overflow: hidden;
+			margin-bottom: 20px;
+		}
+
+		.data-header {
+			background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+			color: white;
+			padding: 25px;
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+		}
+
+		.data-header h5 {
+			margin: 0;
+			font-weight: 700;
+			display: flex;
+			align-items: center;
+			gap: 10px;
+		}
+
+		.data-body {
+			padding: 25px;
+		}
+
+		.table-responsive {
+			border-radius: 0;
+		}
+
+		.table {
+			margin: 0;
+			border: none;
+		}
+
+		.table thead th {
+			background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+			color: white;
+			border: none;
+			font-weight: 600;
+			padding: 15px;
+		}
+
+		.table tbody tr {
+			border-bottom: 1px solid #f0f0f0;
+			transition: background-color 0.3s;
+		}
+
+		.table tbody tr:hover {
+			background-color: #f8f9ff;
+		}
+
+		.table tbody td {
+			padding: 15px;
+			vertical-align: middle;
+		}
+
+		.btn-action {
+			padding: 8px 12px;
+			font-size: 0.85rem;
+			border-radius: 8px;
+			margin-right: 5px;
+			transition: all 0.3s;
+		}
+
+		.btn-action:hover {
+			transform: scale(1.05);
+		}
+
+		.btn-primary {
+			background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+			border: none;
+		}
+
+		.btn-primary:hover {
+			background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+		}
+
+		.btn-warning {
+			background: #ffc107;
+			border: none;
+			color: #333;
+		}
+
+		.btn-warning:hover {
+			background: #ffb300;
+			color: #333;
+		}
+
+		.modal-content {
+			border-radius: 15px;
+			border: none;
+			box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+		}
+
+		.modal-header {
+			background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+			border: none;
+			border-radius: 15px 15px 0 0;
+		}
+
+		.form-control, .form-select {
+			border-radius: 8px;
+			border: 1px solid #e0e0e0;
+			padding: 10px 15px;
+			transition: all 0.3s;
+		}
+
+		.form-control:focus, .form-select:focus {
+			border-color: var(--primary);
+			box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+		}
+
+		.alert {
+			border-radius: 10px;
+			border: none;
+			margin-bottom: 20px;
+		}
+
+		.info-section {
+			background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+			padding: 15px;
+			border-radius: 10px;
+			border-left: 4px solid var(--primary);
+			margin-top: 15px;
+		}
+
+		.info-section small {
+			color: #666;
+			font-weight: 500;
+		}
+
+		.search-box {
+			position: relative;
+			margin-bottom: 20px;
+		}
+
+		.search-box input {
+			border-radius: 10px;
+			padding: 12px 15px;
+			border: 2px solid #e0e0e0;
+			padding-left: 40px;
+		}
+
+		.search-box input:focus {
+			border-color: var(--primary);
+			box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+		}
+
+		.search-box i {
+			position: absolute;
+			left: 15px;
+			top: 12px;
+			color: #999;
+		}
+
+		@media (max-width: 768px) {
+			.data-header {
+				flex-direction: column;
+				gap: 15px;
+				align-items: flex-start;
+			}
+
+			.btn-action {
+				margin-bottom: 5px;
+			}
+		}
+	</style>
+</head>
+
+<body>
+
+	<nav class="navbar navbar-dark">
+		<div class="container-fluid">
+			<a class="navbar-brand" href="#">
+				<i class="bi bi-mortarboard-fill me-2"></i>SIA
+			</a>
+			<div class="d-flex align-items-center gap-2 flex-wrap">
+				<span class="text-white me-2">
+					<i class="bi bi-person-circle me-1"></i>
+					<?= htmlspecialchars($_SESSION['username']); ?>
+					<span class="badge bg-danger ms-1">Admin</span>
+				</span>
+				<a href="index.php" class="btn btn-light btn-sm">
+					<i class="bi bi-house-door"></i> Dashboard
+				</a>
+				<a href="manajemen_mahasiswa.php" class="btn btn-light btn-sm">
+					<i class="bi bi-people-fill"></i> Mahasiswa
+				</a>
+				<a href="../auth/logout.php" class="btn btn-outline-light btn-sm">
+					<i class="bi bi-box-arrow-right"></i>
+				</a>
+			</div>
+		</div>
+	</nav>
+
+	<div class="container-fluid container-main">
+		<div class="container">
+
+			<!-- Alert Pesan -->
+			<?php if ($pesan != ''): ?>
+				<div class="alert alert-<?= $tipe_pesan ?> alert-dismissible fade show" role="alert">
+					<i class="bi bi-<?= $tipe_pesan == 'success' ? 'check-circle' : 'exclamation-circle' ?> me-2"></i>
+					<?= $pesan ?>
+					<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+				</div>
+			<?php endif; ?>
+
+			<!-- Data Dosen -->
+			<div class="data-container">
+				<div class="data-header">
+					<h5>
+						<i class="bi bi-person-badge"></i>Manajemen Data Dosen
+					</h5>
+					<button class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#modalTambah">
+						<i class="bi bi-plus-circle me-1"></i> Tambah Dosen
+					</button>
+				</div>
+
+				<div class="data-body">
+					<div class="search-box">
+						<i class="bi bi-search"></i>
+						<input type="text" id="searchInput" class="form-control" placeholder="Cari NIDN, Nama, atau Bidang...">
+					</div>
+
+					<div class="table-responsive">
+						<table class="table" id="tabelDosen">
+							<thead>
+								<tr>
+									<th width="3%">No</th>
+									<th width="12%">NIDN</th>
+									<th width="20%">Nama</th>
+									<th width="15%">Email</th>
+									<th width="20%">Bidang</th>
+									<th width="30%">Aksi</th>
+								</tr>
+							</thead>
+							<tbody>
+								<?php
+								$no = 1;
+								$data = mysqli_query($koneksi, "SELECT * FROM dosen ORDER BY nidn ASC");
+
+								if (mysqli_num_rows($data) > 0) {
+									while ($row = mysqli_fetch_assoc($data)) {
+										echo "<tr>
+											<td class='text-center'>" . $no++ . "</td>
+											<td class='text-center fw-bold'>" . htmlspecialchars($row['nidn']) . "</td>
+											<td>" . htmlspecialchars($row['nama']) . "</td>
+											<td>" . htmlspecialchars($row['email'] ?? '-') . "</td>
+											<td>" . htmlspecialchars($row['bidang'] ?? '-') . "</td>
+											<td class='text-center'>
+												<button class='btn btn-warning btn-sm btn-action' data-bs-toggle='modal' data-bs-target='#modalEdit" . str_replace(".", "", $row['nidn']) . "'>
+													<i class='bi bi-pencil-square'></i> Edit
+												</button>
+												<a href='manajemen_dosen_new.php?hapus=" . htmlspecialchars($row['nidn']) . "' class='btn btn-danger btn-sm btn-action' onclick=\"return confirm('Yakin ingin menghapus dosen " . htmlspecialchars($row['nama']) . "?')\">
+													<i class='bi bi-trash'></i> Hapus
+												</a>
+											</td>
+										</tr>";
+
+										// Modal Edit untuk setiap data
+										echo '
+										<div class="modal fade" id="modalEdit' . str_replace(".", "", $row['nidn']) . '" tabindex="-1">
+											<div class="modal-dialog">
+												<div class="modal-content">
+													<div class="modal-header text-white">
+														<h5 class="modal-title">
+															<i class="bi bi-pencil-square me-2"></i>Edit Data Dosen
+														</h5>
+														<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+													</div>
+
+													<form method="POST" action="manajemen_dosen_new.php">
+														<div class="modal-body">
+															<input type="hidden" name="nidn" value="' . htmlspecialchars($row['nidn']) . '">
+
+															<div class="mb-3">
+																<label class="form-label fw-600">NIDN</label>
+																<input type="text" class="form-control" value="' . htmlspecialchars($row['nidn']) . '" disabled>
+															</div>
+
+															<div class="mb-3">
+																<label class="form-label fw-600">Nama</label>
+																<input type="text" name="nama" class="form-control" value="' . htmlspecialchars($row['nama']) . '" required>
+															</div>
+
+															<div class="mb-3">
+																<label class="form-label fw-600">Email</label>
+																<input type="email" name="email" class="form-control" value="' . htmlspecialchars($row['email'] ?? '') . '">
+															</div>
+
+															<div class="mb-3">
+																<label class="form-label fw-600">Bidang</label>
+																<input type="text" name="bidang" class="form-control" value="' . htmlspecialchars($row['bidang'] ?? '') . '">
+															</div>
+														</div>
+
+														<div class="modal-footer">
+															<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+																<i class="bi bi-x-circle me-1"></i>Batal
+															</button>
+															<button type="submit" name="update_dosen" class="btn btn-primary">
+																<i class="bi bi-check-circle me-1"></i>Simpan Perubahan
+															</button>
+														</div>
+													</form>
+												</div>
+											</div>
+										</div>';
+									}
+								} else {
+									echo '<tr><td colspan="6" class="text-center text-muted py-4">Belum ada data dosen</td></tr>';
+								}
+								?>
+							</tbody>
+						</table>
+					</div>
+
+					<div class="info-section">
+						<i class="bi bi-info-circle me-2"></i>
+						<strong>Total Data:</strong> 
+						<?php
+						$total = mysqli_num_rows(mysqli_query($koneksi, "SELECT * FROM dosen"));
+						echo $total;
+						?> dosen
+					</div>
+				</div>
+			</div>
+
+		</div>
+	</div>
+
+	<!-- Modal Tambah -->
+	<div class="modal fade" id="modalTambah" tabindex="-1">
+		<div class="modal-dialog">
+			<div class="modal-content">
+				<div class="modal-header text-white">
+					<h5 class="modal-title">
+						<i class="bi bi-plus-circle me-2"></i>Tambah Dosen
+					</h5>
+					<button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+				</div>
+
+				<form method="POST" action="manajemen_dosen_new.php">
+					<div class="modal-body">
+						<div class="mb-3">
+							<label class="form-label fw-600">NIDN <span class="text-danger">*</span></label>
+							<input type="text" name="nidn" class="form-control" placeholder="Masukkan NIDN" required>
+						</div>
+
+						<div class="mb-3">
+							<label class="form-label fw-600">Nama <span class="text-danger">*</span></label>
+							<input type="text" name="nama" class="form-control" placeholder="Masukkan nama" required>
+						</div>
+
+						<div class="mb-3">
+							<label class="form-label fw-600">Email</label>
+							<input type="email" name="email" class="form-control" placeholder="Masukkan email">
+						</div>
+
+						<div class="mb-3">
+							<label class="form-label fw-600">Bidang</label>
+							<input type="text" name="bidang" class="form-control" placeholder="Masukkan bidang keahlian">
+						</div>
+					</div>
+
+					<div class="modal-footer">
+						<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+							<i class="bi bi-x-circle me-1"></i>Batal
+						</button>
+						<button type="submit" name="tambah_dosen" class="btn btn-primary">
+							<i class="bi bi-check-circle me-1"></i>Simpan
+						</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	</div>
+
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+	<script>
+		// Search filter
+		document.getElementById('searchInput').addEventListener('keyup', function() {
+			const searchTerm = this.value.toLowerCase();
+			const rows = document.querySelectorAll('#tabelDosen tbody tr');
+
+			rows.forEach(row => {
+				const text = row.innerText.toLowerCase();
+				row.style.display = text.includes(searchTerm) ? '' : 'none';
+			});
+		});
+	</script>
+
+</body>
+
+</html>
